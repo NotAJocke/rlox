@@ -1,25 +1,28 @@
-use crate::chunk::{Chunk, OpCode};
+use crate::{
+    chunk::{Chunk, OpCode},
+    compiler,
+};
 
 #[derive(Debug)]
-pub enum VmError {
+pub enum InterpretError {
     Compile,
     Runtime,
 }
 
-pub type Result<R> = core::result::Result<R, VmError>;
+pub type Result<R> = core::result::Result<R, InterpretError>;
 
 const STACK_MAX: usize = 256;
 
 #[derive(Debug)]
-pub struct VM<'a> {
-    chunk: &'a Chunk,
+pub struct VM {
+    chunk: Chunk,
     ip: usize,
     debug: bool,
     stack: Vec<f32>,
 }
 
-impl<'a> VM<'a> {
-    pub fn new(chunk: &'a Chunk, debug: bool) -> Self {
+impl VM {
+    pub fn new(chunk: Chunk, debug: bool) -> Self {
         Self {
             chunk,
             ip: 0,
@@ -28,7 +31,7 @@ impl<'a> VM<'a> {
         }
     }
 
-    pub fn load_chunk(self: &mut Self, chunk: &'a Chunk) {
+    pub fn load_chunk(self: &mut Self, chunk: Chunk) {
         self.chunk = chunk;
         self.ip = 0;
         self.stack = Vec::new();
@@ -53,7 +56,12 @@ impl<'a> VM<'a> {
         }
     }
 
-    pub fn interpret(self: &mut Self) -> Result<()> {
+    pub fn interpret(self: &mut Self, source: String) -> Result<()> {
+        compiler::compile(source);
+        Ok(())
+    }
+
+    pub fn run(self: &mut Self, source: String) -> Result<()> {
         loop {
             if self.debug {
                 print!("          ");
@@ -70,7 +78,8 @@ impl<'a> VM<'a> {
 
             match instruction {
                 OpCode::CONSTANT => {
-                    let constant = self.chunk.constants[self.read_byte() as usize];
+                    let byte_index = self.read_byte() as usize;
+                    let constant = self.chunk.constants[byte_index];
                     self.stack.push(constant);
                 }
                 OpCode::NEGATE => {
