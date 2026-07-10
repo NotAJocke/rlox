@@ -1,3 +1,5 @@
+use crate::value::Value;
+
 #[derive(Debug)]
 #[repr(u8)]
 pub enum OpCode {
@@ -13,7 +15,7 @@ pub enum OpCode {
 #[derive(Debug, Default)]
 pub struct Chunk {
     pub code: Vec<u8>,
-    pub constants: Vec<f32>,
+    pub constants: Vec<Value>,
     lines: Vec<(u32, u32)>,
 }
 
@@ -33,7 +35,7 @@ impl Chunk {
         }
     }
 
-    pub fn add_constant(self: &mut Self, value: f32) -> usize {
+    pub fn add_constant(self: &mut Self, value: Value) -> usize {
         let index = self.constants.len();
         self.constants.push(value);
 

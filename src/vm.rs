@@ -2,43 +2,43 @@ use crate::{
     chunk::{Chunk, OpCode},
     compiler,
 };
+use anyhow::Result;
+use thiserror::Error;
 
-#[derive(Debug)]
+#[derive(Error, Debug)]
 pub enum InterpretError {
+    #[error("Compilation error")]
     Compile,
+    #[error("Runtime error")]
     Runtime,
 }
-
-pub type Result<R> = core::result::Result<R, InterpretError>;
 
 const STACK_MAX: usize = 256;
 
 #[derive(Debug)]
 pub struct VM {
-    chunk: Chunk,
+    chunk: Option<Chunk>,
     ip: usize,
     debug: bool,
     stack: Vec<f32>,
 }
 
 impl VM {
-    pub fn new(chunk: Chunk, debug: bool) -> Self {
+    pub fn new(debug: bool) -> Self {
         Self {
-            chunk,
+            chunk: None,
             ip: 0,
             debug,
             stack: Vec::new(),
         }
     }
 
-    pub fn load_chunk(self: &mut Self, chunk: Chunk) {
-        self.chunk = chunk;
-        self.ip = 0;
-        self.stack = Vec::new();
-    }
-
     fn read_byte(self: &mut Self) -> u8 {
-        let byte = self.chunk.code[self.ip];
+        let byte = self
+            .chunk
+            .as_mut()
+            .expect("Chunk shouldn't be none when reading a byte from it")
+            .code[self.ip];
         self.ip += 1;
         byte
     }
@@ -57,11 +57,19 @@ impl VM {
     }
 
     pub fn interpret(self: &mut Self, source: String) -> Result<()> {
-        compiler::compile(source);
+        let mut chunk = Chunk::default();
+
+        compiler::compile(source, &mut chunk, self.debug);
+
+        self.chunk = Some(chunk);
+        self.ip = 0;
+
+        self.run()?;
+
         Ok(())
     }
 
-    pub fn run(self: &mut Self, source: String) -> Result<()> {
+    pub fn run(self: &mut Self) -> Result<()> {
         loop {
             if self.debug {
                 print!("          ");
@@ -70,7 +78,10 @@ impl VM {
                 }
                 println!();
 
-                self.chunk.disassemble_instruction(self.ip);
+                self.chunk
+                    .as_mut()
+                    .expect("Chunk shouldn't be none when running the vm")
+                    .disassemble_instruction(self.ip);
             }
 
             let byte = self.read_byte();
@@ -79,7 +90,11 @@ impl VM {
             match instruction {
                 OpCode::CONSTANT => {
                     let byte_index = self.read_byte() as usize;
-                    let constant = self.chunk.constants[byte_index];
+                    let constant = self
+                        .chunk
+                        .as_mut()
+                        .expect("Chunk shouldn't be none when running the vm")
+                        .constants[byte_index];
                     self.stack.push(constant);
                 }
                 OpCode::NEGATE => {

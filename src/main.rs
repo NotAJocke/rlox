@@ -3,6 +3,7 @@
 mod chunk;
 mod compiler;
 mod scanner;
+mod value;
 mod vm;
 
 use std::{
@@ -13,8 +14,6 @@ use std::{
 use chunk::*;
 
 use crate::vm::VM;
-
-type Result<T> = core::result::Result<T, Box<dyn std::error::Error>>;
 
 fn repl(mut vm: VM) {
     let mut input = String::new();
@@ -44,7 +43,8 @@ fn main() {
     let mut args = std::env::args();
     let argc = args.len();
 
-    let mut vm = VM::new(Chunk::default(), true);
+    let debug = true;
+    let mut vm = VM::new(debug);
 
     if argc == 1 {
         repl(vm);
