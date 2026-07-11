@@ -43,7 +43,7 @@ fn main() {
     let mut args = std::env::args();
     let argc = args.len();
 
-    let debug = true;
+    let debug = cfg!(debug_assertions);
     let mut vm = VM::new(debug);
 
     if argc == 1 {

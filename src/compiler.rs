@@ -112,6 +112,31 @@ const STAR_RULE: ParseRule = ParseRule {
     precedence: Precedence::FACTOR,
 };
 
+// TRUE - FALSE - NIL
+const BOOL_RULE: ParseRule = ParseRule {
+    prefix: Some(wrap_literal),
+    infix: None,
+    precedence: Precedence::NONE,
+};
+
+const BANG_RULE: ParseRule = ParseRule {
+    prefix: Some(wrap_unary),
+    infix: None,
+    precedence: Precedence::NONE,
+};
+
+const EQUALITY_RULE: ParseRule = ParseRule {
+    prefix: None,
+    infix: Some(wrap_binary),
+    precedence: Precedence::EQUALITY,
+};
+
+const COMPARAISON_RULE: ParseRule = ParseRule {
+    prefix: None,
+    infix: Some(wrap_binary),
+    precedence: Precedence::COMPARISON,
+};
+
 fn wrap_number(p: &mut Parser) {
     p.number();
 }
@@ -128,6 +153,10 @@ fn wrap_binary(p: &mut Parser) {
     p.binary();
 }
 
+fn wrap_literal(p: &mut Parser) {
+    p.literal();
+}
+
 fn get_rule(kind: TokenKind) -> &'static ParseRule {
     match kind {
         TokenKind::LEFT_PAREN => &GROUPING_RULE,
@@ -136,6 +165,12 @@ fn get_rule(kind: TokenKind) -> &'static ParseRule {
         TokenKind::SLASH => &SLASH_RULE,
         TokenKind::STAR => &STAR_RULE,
         TokenKind::NUMBER => &NUMBER_RULE,
+        TokenKind::TRUE | TokenKind::FALSE | TokenKind::NIL => &BOOL_RULE,
+        TokenKind::BANG => &BANG_RULE,
+        TokenKind::BANG_EQUAL | TokenKind::EQUAL_EQUAL => &EQUALITY_RULE,
+        TokenKind::GREATER | TokenKind::GREATER_EQUAL | TokenKind::LESS | TokenKind::LESS_EQUAL => {
+            &COMPARAISON_RULE
+        }
         _ => &NULL_RULE,
     }
 }
@@ -172,7 +207,7 @@ impl<'a, 'b> Parser<'a, 'b> {
     // HELPERS \\
 
     fn emit_return(&mut self) {
-        self.emit_byte(OpCode::RETURN as u8);
+        self.emit_byte(OpCode::RETURN);
     }
 
     pub fn advance(&mut self) {
@@ -232,18 +267,18 @@ impl<'a, 'b> Parser<'a, 'b> {
         self.had_error = true;
     }
 
-    fn emit_byte(&mut self, byte: u8) {
-        self.chunk.write_constant(byte, self.previous.line);
+    fn emit_byte(&mut self, byte: impl Into<u8>) {
+        self.chunk.write_constant(byte.into(), self.previous.line);
     }
 
-    fn emit_bytes(&mut self, b1: u8, b2: u8) {
+    fn emit_bytes(&mut self, b1: impl Into<u8>, b2: impl Into<u8>) {
         self.emit_byte(b1);
         self.emit_byte(b2);
     }
 
     fn emit_constant(&mut self, value: Value) {
         let constant = self.make_constant(value);
-        self.emit_bytes(OpCode::CONSTANT as u8, constant);
+        self.emit_bytes(OpCode::CONSTANT, constant);
     }
 
     fn make_constant(&mut self, value: Value) -> u8 {
@@ -268,7 +303,7 @@ impl<'a, 'b> Parser<'a, 'b> {
         )
         .parse()
         .unwrap();
-        self.emit_constant(value);
+        self.emit_constant(Value::NUMBER(value));
     }
 
     fn grouping(&mut self) {
@@ -282,7 +317,8 @@ impl<'a, 'b> Parser<'a, 'b> {
         self.parse_precedence(Precedence::UNARY);
 
         match op_kind {
-            TokenKind::MINUS => self.emit_byte(OpCode::NEGATE as u8),
+            TokenKind::BANG => self.emit_byte(OpCode::NOT),
+            TokenKind::MINUS => self.emit_byte(OpCode::NEGATE),
             _ => unreachable!(),
         }
     }
@@ -297,10 +333,25 @@ impl<'a, 'b> Parser<'a, 'b> {
         self.parse_precedence(next_precedence);
 
         match op_kind {
-            TokenKind::PLUS => self.emit_byte(OpCode::ADD as u8),
-            TokenKind::MINUS => self.emit_byte(OpCode::SUBTRACT as u8),
-            TokenKind::STAR => self.emit_byte(OpCode::MULTIPLY as u8),
-            TokenKind::SLASH => self.emit_byte(OpCode::DIVIDE as u8),
+            TokenKind::BANG_EQUAL => self.emit_bytes(OpCode::EQUAL, OpCode::NOT),
+            TokenKind::EQUAL_EQUAL => self.emit_byte(OpCode::EQUAL),
+            TokenKind::GREATER => self.emit_byte(OpCode::GREATER),
+            TokenKind::GREATER_EQUAL => self.emit_bytes(OpCode::LESS, OpCode::NOT),
+            TokenKind::LESS => self.emit_byte(OpCode::LESS),
+            TokenKind::LESS_EQUAL => self.emit_bytes(OpCode::GREATER, OpCode::NOT),
+            TokenKind::PLUS => self.emit_byte(OpCode::ADD),
+            TokenKind::MINUS => self.emit_byte(OpCode::SUBTRACT),
+            TokenKind::STAR => self.emit_byte(OpCode::MULTIPLY),
+            TokenKind::SLASH => self.emit_byte(OpCode::DIVIDE),
+            _ => unreachable!(),
+        }
+    }
+
+    fn literal(&mut self) {
+        match self.previous.kind {
+            TokenKind::FALSE => self.emit_byte(OpCode::FALSE),
+            TokenKind::TRUE => self.emit_byte(OpCode::TRUE),
+            TokenKind::NIL => self.emit_byte(OpCode::NIL),
             _ => unreachable!(),
         }
     }

@@ -4,12 +4,25 @@ use crate::value::Value;
 #[repr(u8)]
 pub enum OpCode {
     CONSTANT,
+    NIL,
+    TRUE,
+    FALSE,
+    EQUAL,
+    GREATER,
+    LESS,
     ADD,
     SUBTRACT,
     MULTIPLY,
     DIVIDE,
+    NOT,
     NEGATE,
     RETURN,
+}
+
+impl Into<u8> for OpCode {
+    fn into(self) -> u8 {
+        self as u8
+    }
 }
 
 #[derive(Debug, Default)]
@@ -108,6 +121,34 @@ impl Chunk {
             }
             OpCode::NEGATE => {
                 println!("OP_NEGATE");
+                offset + 1
+            }
+            OpCode::NIL => {
+                println!("OP_NIL");
+                offset + 1
+            }
+            OpCode::TRUE => {
+                println!("OP_TRUE");
+                offset + 1
+            }
+            OpCode::FALSE => {
+                println!("OP_FALSE");
+                offset + 1
+            }
+            OpCode::NOT => {
+                println!("OP_NOT");
+                offset + 1
+            }
+            OpCode::EQUAL => {
+                println!("OP_EQUAL");
+                offset + 1
+            }
+            OpCode::GREATER => {
+                println!("OP_GREATER");
+                offset + 1
+            }
+            OpCode::LESS => {
+                println!("OP_LESS");
                 offset + 1
             }
         }
